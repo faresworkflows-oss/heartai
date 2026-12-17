@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Father Christmas</title>
+  <!-- hat -->
+  <path d="M13 29 C13 14 24 6 37 7 C47 8 54 14 56 23 L51 25 C49 19 45 16 41 16 C46 20 49 25 50 29 Z" fill="#c62a2f"/>
+  <!-- pompom -->
+  <circle cx="54" cy="25" r="5.5" fill="#fffaf2" stroke="#d9ccb6" stroke-width="1.2"/>
+  <!-- face -->
+  <ellipse cx="32" cy="37" rx="15" ry="13" fill="#f5c9a6"/>
+  <!-- beard -->
+  <path d="M15 38 C14 52 23 61 32 61 C41 61 50 52 49 38 C46 45 40 47 32 47 C24 47 18 45 15 38 Z" fill="#fffaf2" stroke="#d9ccb6" stroke-width="1.2"/>
+  <!-- moustache -->
+  <path d="M32 43 C28 39 21 40 20 45 C24 44 28 46 32 45.5 C36 46 40 44 44 45 C43 40 36 39 32 43 Z" fill="#fffaf2" stroke="#e7dccb" stroke-width="0.8"/>
+  <!-- fur band -->
+  <rect x="11" y="26" width="42" height="9" rx="4.5" fill="#fffaf2" stroke="#d9ccb6" stroke-width="1.2"/>
+  <!-- eyes -->
+  <circle cx="26" cy="38" r="2.1" fill="#2d3b33"/>
+  <circle cx="38" cy="38" r="2.1" fill="#2d3b33"/>
+  <!-- cheeks -->
+  <circle cx="21.5" cy="42" r="2.6" fill="#ec8f82" opacity=".7"/>
+  <circle cx="42.5" cy="42" r="2.6" fill="#ec8f82" opacity=".7"/>
+  <!-- nose -->
+  <circle cx="32" cy="41.5" r="2.4" fill="#e58a76"/>
+</svg>
