@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { SignInModal } from "./src/components/SignInModal";
+import { authEnabled, fetchBalance, supabase } from "./src/lib/supabase";
 import { generateSantaVideo } from "./src/services/hygen";
 import type { Behaviour, CreditPackage, VideoItem } from "./src/types";
 
@@ -138,7 +141,10 @@ function App() {
   const [childName, setChildName] = useState("");
   const [behaviour, setBehaviour] = useState<Behaviour>("good");
   const [message, setMessage] = useState(makeScript("", "good"));
-  const [credits, setCredits] = useState(3);
+  // Demo mode (no Supabase keys): 3 local credits. With auth: balance comes from the database.
+  const [credits, setCredits] = useState(authEnabled ? 0 : 3);
+  const [session, setSession] = useState<Session | null>(null);
+  const [signInReason, setSignInReason] = useState<string | null>(null);
   const [videos, setVideos] = useState(initialVideos);
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
@@ -189,6 +195,56 @@ function App() {
     if (context && context.state !== "closed") {
       void context.close().catch(() => setRingtoneUnavailable(true));
     }
+  }
+
+  const refreshBalance = useCallback(async () => {
+    if (!authEnabled) return;
+    try {
+      setCredits(await fetchBalance());
+    } catch {
+      setToast("We couldn't load your credits. Please refresh the page.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSession(nextSession);
+      if (event === "SIGNED_IN") {
+        setSignInReason(null);
+        setToast("You're signed in. Welcome to the workshop!");
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (session) void refreshBalance();
+    else if (authEnabled) setCredits(0);
+  }, [session, refreshBalance]);
+
+  /** Returns true when the visitor may continue; otherwise opens the sign-in window. */
+  function requireSignIn(reason: string) {
+    if (!authEnabled || session) return true;
+    setSignInReason(reason);
+    return false;
+  }
+
+  async function signOut() {
+    await supabase?.auth.signOut();
+    setTab("create");
+    setToast("You're signed out.");
+  }
+
+  function openLibrary() {
+    if (!requireSignIn("Sign in to see the Santa videos saved to your account.")) return;
+    setTab("library");
+  }
+
+  function openCredits() {
+    if (!requireSignIn("Sign in to see and top up your credits.")) return;
+    setShowCredits(true);
   }
 
   function openSantaCall(video: VideoItem) {
@@ -287,6 +343,7 @@ function App() {
       setToast("Add a little message for Santa to say.");
       return;
     }
+    if (!requireSignIn("Sign in so we can save this Santa video to your account.")) return;
     if (credits < 1) {
       setShowCredits(true);
       setToast("You're out of credits. Choose a package to keep the magic going.");
@@ -308,7 +365,8 @@ function App() {
         videoUrl,
       };
       setVideos((current) => [video, ...current]);
-      setCredits((current) => current - 1);
+      // With auth, credits are only spent on the server (backend step); demo mode spends locally.
+      if (!authEnabled) setCredits((current) => current - 1);
       setMediaError("");
       setIncomingVideo(video);
     } catch (error) {
@@ -320,6 +378,12 @@ function App() {
   }
 
   function buyPackage(pack: CreditPackage) {
+    if (authEnabled) {
+      // Real checkout is wired in the payments step. Credits are granted by the payment webhook only.
+      setShowCredits(false);
+      setToast("Secure checkout is coming very soon. Thanks for your patience!");
+      return;
+    }
     setCredits((current) => current + pack.credits);
     setShowCredits(false);
     setToast(`${pack.credits} credit${pack.credits === 1 ? "" : "s"} added. (Demo checkout)`);
@@ -421,14 +485,32 @@ function App() {
         </a>
         <nav className="main-nav" aria-label="Main navigation">
           <button className={`nav-link${tab === "create" ? " is-active" : ""}`} onClick={() => setTab("create")}>Create a video</button>
-          <button className={`nav-link${tab === "library" ? " is-active" : ""}`} onClick={() => setTab("library")}>My video library</button>
+          <button className={`nav-link${tab === "library" ? " is-active" : ""}`} onClick={openLibrary}>My video library</button>
         </nav>
-        <button className="credits-pill" onClick={() => setShowCredits(true)} aria-label={`${credits} credits available. Manage credits`}>
-          <span className="credits-sparkle">✦</span>
-          <strong>{credits}</strong>
-          <span>credits</span>
-          <span className="credits-plus" aria-hidden="true">+</span>
-        </button>
+        <div className="topbar-actions">
+          {authEnabled && !session ? (
+            <button className="credits-pill signin-pill" onClick={() => setSignInReason("")}>Sign in</button>
+          ) : (
+            <>
+              <button className="credits-pill" onClick={openCredits} aria-label={`${credits} credits available. Manage credits`}>
+                <span className="credits-sparkle">✦</span>
+                <strong>{credits}</strong>
+                <span>credits</span>
+                <span className="credits-plus" aria-hidden="true">+</span>
+              </button>
+              {session && (
+                <button
+                  className="account-button"
+                  onClick={signOut}
+                  title={`Signed in as ${session.user.email ?? "you"}. Click to sign out.`}
+                  aria-label={`Signed in as ${session.user.email ?? "you"}. Sign out`}
+                >
+                  {(session.user.email ?? "?").charAt(0).toUpperCase()}
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </header>
 
       <main>
@@ -608,6 +690,10 @@ function App() {
             )}
           </div>
         </div>
+      )}
+
+      {signInReason !== null && (
+        <SignInModal reason={signInReason || undefined} onClose={() => setSignInReason(null)} />
       )}
 
       {showCredits && (
