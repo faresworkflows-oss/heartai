@@ -1,0 +1,2 @@
+"""HeartAI backend application."""
+

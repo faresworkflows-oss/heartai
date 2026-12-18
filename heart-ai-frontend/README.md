@@ -4,9 +4,52 @@ A responsive React + Vite prototype for personalized Santa video messages.
 
 ## Run locally
 
+### Prerequisites
+
+- Node.js 18 or newer
+- npm (included with Node.js)
+
+### Start the development server
+
+1. Open a terminal in the project directory.
+2. Install the dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Start Vite:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Open the local URL printed by Vite (usually
+   `http://localhost:5173`). The terminal remains running while the app is open.
+
+### Optional configuration
+
+To customize the app, copy `.env.example` to `.env.local`:
+
 ```bash
-npm install
-npm run dev
+cp .env.example .env.local
+```
+
+Edit `.env.local` if needed, then restart the development server. The default
+configuration uses mock generation and no environment variables are required.
+
+### Build and preview the production version
+
+Create a production build:
+
+```bash
+npm run build
+```
+
+Preview the built app locally:
+
+```bash
+npm run preview
 ```
 
 ## Prototype features
