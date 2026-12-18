@@ -1,0 +1,35 @@
+# HeartAI: Northstar Santa Message Studio
+
+Personalized Santa video "calls" for US parents. 1 credit = 1 video. Launch: Christmas 2026.
+Start here; deeper docs: `README.md`, `docs/DEPLOYMENT.md` (server, DNS, Coolify, auth env),
+`docs/RISPER-SYNC.md` (Risper's repo/backend, schema contract). Don't re-explore the codebase
+for facts these files already state.
+
+## Live
+- Frontend: https://santa.theheartai.com (Coolify static site, built from `main` of `faresworkflows-oss/heartai`)
+- Supabase (self-hosted, Envoy gateway): https://api.theheartai.com
+- Coolify auto-deploy is **off**: after pushing to `main`, the owner presses Redeploy.
+
+## Code map (frontend at repo root on `main`)
+- `App.tsx`: the whole UI (create form, call screen, library, credits modal), auth state
+- `src/components/SignInModal.tsx`: email magic link (`signInWithOtp`); Google removed for launch
+- `src/lib/supabase.ts`: client (null when env unset → **demo mode**: 3 local credits, mock everything), `fetchBalance()`
+- `src/services/hygen.ts`: video generation (mock unless `VITE_API_URL` set)
+- `supabase/migrations/20261217000000_init.sql`: schema, RLS, RPCs (already applied to prod)
+- Branch `sync/risper-layout`: same code moved into `heart-ai-frontend/` (Risper's layout); needs Coolify Base Directory `/heart-ai-frontend`
+
+## Commands
+```
+npm install
+npm run dev     # http://localhost:5173
+npm run build   # tsc -b && vite build; run before every push
+```
+Env (`.env.local`, Buildtime in Coolify): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`.
+
+## Rules
+- Secrets (Supabase service_role, Resend, HeyGen, Square) live **only** in Coolify backend env. Never in
+  `VITE_*`, git or chat. The anon key is public.
+- Browsers never write to the DB. Credits change only via `start_video` / `fail_video` / `grant_purchase`
+  (service_role). New tables: SQL migration with RLS on, and revoke writes from anon/authenticated.
+- Work on a branch; the owner approves pushes to `main`, deploys, and anything sent to risper25.
+- Payments = Square (hosted Payment Links + webhook). Discuss before building.
