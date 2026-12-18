@@ -18,7 +18,8 @@ script, and receive a video. Each video costs one credit; credits are sold in pa
 | Personalized Good/Naughty scripts with an editable message (≤ 500 chars) | ✅ |
 | Incoming Santa call with ringtone, answer/decline, camera & mic permission flow | ✅ |
 | Video library with FaceTime-style replay | ✅ |
-| Sign in with Google or an email magic link (Supabase Auth) | ✅ code done · ⏳ server config |
+| Sign in / sign up with an email magic link (Supabase Auth + Resend) | ✅ live |
+| Sign in with Google | ⏸ removed for launch; re-add with `signInWithOAuth` once a Google OAuth client exists |
 | Credit balance read from the database | ✅ |
 | Real video generation (HeyGen via backend) | ⏳ backend step |
 | Real checkout (merchant of record, e.g. Lemon Squeezy) | ⏳ payments step |
