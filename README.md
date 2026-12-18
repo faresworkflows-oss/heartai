@@ -6,8 +6,10 @@ script, and receive a video. Each video costs one credit; credits are sold in pa
 
 **Target market:** US parents · **Launch:** Christmas 2026
 
-- **Live (staging):** https://heartai.187.127.254.239.sslip.io
-- **Repo:** `faresworkflows-oss/heartai` (fork of `risper25/heartai`)
+- **Live:** https://santa.theheartai.com
+- **API (Supabase):** https://api.theheartai.com
+- **Repo:** `faresworkflows-oss/heartai` (fork of `risper25/heartai`; deployed from this fork)
+- **Docs:** [Deployment & infrastructure](docs/DEPLOYMENT.md) · [Syncing with Risper's repo & backend](docs/RISPER-SYNC.md)
 
 ---
 
@@ -22,7 +24,7 @@ script, and receive a video. Each video costs one credit; credits are sold in pa
 | Sign in with Google | ⏸ removed for launch; re-add with `signInWithOAuth` once a Google OAuth client exists |
 | Credit balance read from the database | ✅ |
 | Real video generation (HeyGen via backend) | ⏳ backend step |
-| Real checkout (merchant of record, e.g. Lemon Squeezy) | ⏳ payments step |
+| Real checkout (Square hosted Payment Links + webhook) | ⏳ payments step |
 
 The camera is shown **locally only**; it is never transmitted or recorded. Ending the call
 stops the media tracks. Camera access requires HTTPS (or `localhost`).
@@ -32,14 +34,15 @@ stops the media tracks. Camera access requires HTTPS (or `localhost`).
 - **Frontend:** React 19 + Vite 6 + TypeScript (static site)
 - **Auth, database, storage:** Supabase, **self-hosted on Coolify**
 - **Hosting:** Coolify on a Hostinger VPS (KVM 2, US East), with automatic Let's Encrypt HTTPS
-- **Planned backend:** FastAPI on the same Coolify (HeyGen + payment webhooks)
+- **Email:** Resend (SMTP for Supabase Auth), domain `theheartai.com`
+- **Planned backend:** FastAPI on the same Coolify (HeyGen + Square webhooks), see [docs/RISPER-SYNC.md](docs/RISPER-SYNC.md)
 
 ```
 Browser ── HTTPS ──► Coolify proxy ──► Frontend (static, built from this repo)
    │                              └──► Supabase (Auth · Postgres · Storage)
    └── anon key only (RLS-limited)         ▲
                                            │ service_role key (server only)
-                     FastAPI backend ──────┘──► HeyGen · Payment provider webhooks
+                     FastAPI backend ──────┘──► HeyGen · Square webhooks
 ```
 
 ## Run locally
@@ -62,7 +65,7 @@ and redeploy after changing them.
 
 | Variable | Purpose |
 |---|---|
-| `VITE_SUPABASE_URL` | Supabase API URL, e.g. `https://supabase.187.127.254.239.sslip.io` |
+| `VITE_SUPABASE_URL` | Supabase API URL, `https://api.theheartai.com` |
 | `VITE_SUPABASE_ANON_KEY` | Supabase **anon** (public) key. RLS limits what it can read |
 | `VITE_API_URL` | FastAPI backend base URL (empty = mock generation) |
 | `VITE_SANTA_GOOD_VIDEO_URL` / `VITE_SANTA_NAUGHTY_VIDEO_URL` | Optional demo clip overrides (default `/videos/santa.mp4`) |
@@ -98,35 +101,28 @@ Supabase Studio → **SQL Editor**.
   - `grant_purchase(...)`: records an order and adds its credits; safe to call twice
 - Finished videos go to the private `videos` storage bucket and are served via short-lived signed URLs.
 
-## Authentication setup (server side)
+## Authentication
 
-Configured on the Supabase service in Coolify (auth container environment):
+Email **magic link** only (one link both signs up and signs in). Supabase Auth sends it through
+Resend from `Santa at HeartAI <santa@theheartai.com>`. Google sign-in is paused until a Google
+OAuth client exists.
 
-- **Site URL** → the frontend URL; **redirect allow-list** → frontend URL + `http://localhost:5173`
-- **Email:** custom SMTP (Resend) is needed for real users, because the built-in mailer is rate-limited
-- **Google:** OAuth client from Google Cloud Console; callback
-  `https://<supabase-domain>/auth/v1/callback`
-
-Both Resend and a published Google OAuth app require a **real domain** (not `sslip.io`).
+The exact auth variables, DNS records and Coolify settings are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Deployment
 
-Coolify watches `main` on `faresworkflows-oss/heartai` through a GitHub App and redeploys on
-every push.
-
-| Setting | Value |
-|---|---|
-| Build pack | Nixpacks, static site |
-| Install / Build | `npm ci` / `npm run build` |
-| Publish directory | `/dist` |
-| Domain | Protocol **https** (set in the Protocol dropdown, not typed into the domain field) |
+Coolify builds `main` of `faresworkflows-oss/heartai` as a static site (`npm ci`,
+`npm run build`, publish `/dist`) and serves it at `https://santa.theheartai.com`. Auto-deploy
+is off, so press **Redeploy** after pushing. Full details: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Roadmap to launch
 
-1. Buy the real domain; move the frontend and Supabase to it
-2. Nightly off-site database backups (Coolify → Backups → S3-compatible storage)
-3. Auth server config: Site URL, redirects, Resend SMTP, Google OAuth
-4. FastAPI backend: HeyGen generation, credit spending, video storage
-5. Payments: merchant-of-record checkout + webhook → `grant_purchase`
-6. Terms, Privacy Policy (children's names, camera), Refund Policy
-7. End-to-end test with two accounts (RLS) and test-mode payments
+1. ~~Real domain~~ ✅ `santa.` / `api.theheartai.com` · ~~Resend email~~ ✅ · ~~Magic-link login~~ ✅
+2. Redirect root `theheartai.com` → `santa.`; Coolify dashboard on its own domain
+3. Nightly off-site database backups (Coolify → Backups → S3-compatible storage)
+4. Merge with Risper's layout and backend ([docs/RISPER-SYNC.md](docs/RISPER-SYNC.md))
+5. FastAPI backend: HeyGen generation via `start_video` / `fail_video`, private video storage
+6. Payments: Square Payment Links + `payment.updated` webhook → `grant_purchase`
+7. Terms, Privacy Policy (children's names, camera), Refund Policy
+8. End-to-end test with two accounts (RLS) and Square sandbox payments
