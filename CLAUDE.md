@@ -12,7 +12,8 @@ for facts these files already state.
 
 ## Code map (frontend at repo root on `main`)
 - `App.tsx`: the whole UI (create form, call screen, library, credits modal), auth state
-- `src/components/SignInModal.tsx`: email magic link (`signInWithOtp`); Google removed for launch
+- `src/components/SignInModal.tsx`: password sign-in/sign-up, forgot password, magic link; Google removed for launch
+- `src/components/SetPasswordModal.tsx`: new-password screen after a reset link (`PASSWORD_RECOVERY`)
 - `src/lib/supabase.ts`: client (null when env unset → **demo mode**: 3 local credits, mock everything), `fetchBalance()`
 - `src/services/hygen.ts`: video generation (mock unless `VITE_API_URL` set)
 - `supabase/migrations/20261217000000_init.sql`: schema, RLS, RPCs (already applied to prod)

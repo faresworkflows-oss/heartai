@@ -20,7 +20,7 @@ script, and receive a video. Each video costs one credit; credits are sold in pa
 | Personalized Good/Naughty scripts with an editable message (≤ 500 chars) | ✅ |
 | Incoming Santa call with ringtone, answer/decline, camera & mic permission flow | ✅ |
 | Video library with FaceTime-style replay | ✅ |
-| Sign in / sign up with an email magic link (Supabase Auth + Resend) | ✅ live |
+| Email + password sign-up / sign-in, forgot-password reset, magic link as an option (Supabase Auth + Resend) | ✅ |
 | Sign in with Google | ⏸ removed for launch; re-add with `signInWithOAuth` once a Google OAuth client exists |
 | Credit balance read from the database | ✅ |
 | Real video generation (HeyGen via backend) | ⏳ backend step |
@@ -103,7 +103,8 @@ Supabase Studio → **SQL Editor**.
 
 ## Authentication
 
-Email **magic link** only (one link both signs up and signs in). Supabase Auth sends it through
+**Email + password** (min 8 characters; new accounts confirm their email first), **forgot password** (emailed
+reset link → "Choose a new password" screen via the `PASSWORD_RECOVERY` event), and an optional **magic link**. Supabase Auth sends it through
 Resend from `Santa at HeartAI <santa@theheartai.com>`. Google sign-in is paused until a Google
 OAuth client exists.
 

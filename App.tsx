@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { SignInModal } from "./src/components/SignInModal";
+import { SetPasswordModal } from "./src/components/SetPasswordModal";
 import { authEnabled, fetchBalance, supabase } from "./src/lib/supabase";
 import { generateSantaVideo } from "./src/services/hygen";
 import type { Behaviour, CreditPackage, VideoItem } from "./src/types";
@@ -145,6 +146,7 @@ function App() {
   const [credits, setCredits] = useState(authEnabled ? 0 : 3);
   const [session, setSession] = useState<Session | null>(null);
   const [signInReason, setSignInReason] = useState<string | null>(null);
+  const [recoveringPassword, setRecoveringPassword] = useState(false);
   const [videos, setVideos] = useState(initialVideos);
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
@@ -211,7 +213,10 @@ function App() {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
-      if (event === "SIGNED_IN") {
+      if (event === "PASSWORD_RECOVERY") {
+        setSignInReason(null);
+        setRecoveringPassword(true);
+      } else if (event === "SIGNED_IN") {
         setSignInReason(null);
         setToast("You're signed in. Welcome to the workshop!");
       }
@@ -694,6 +699,16 @@ function App() {
 
       {signInReason !== null && (
         <SignInModal reason={signInReason || undefined} onClose={() => setSignInReason(null)} />
+      )}
+
+      {recoveringPassword && (
+        <SetPasswordModal
+          onDone={() => {
+            setRecoveringPassword(false);
+            setToast("Your new password is saved. You're signed in.");
+          }}
+          onClose={() => setRecoveringPassword(false)}
+        />
       )}
 
       {showCredits && (

@@ -6,34 +6,112 @@ type Props = {
   onClose: () => void;
 };
 
+type Mode = "signin" | "signup" | "forgot" | "magic";
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+const TITLES: Record<Mode, string> = {
+  signin: "Sign in to continue",
+  signup: "Create your account",
+  forgot: "Reset your password",
+  magic: "Sign in with a link",
+};
+
+/** Turns Supabase's technical messages into friendly ones. */
+export function friendlyAuthError(message: string) {
+  const text = message.toLowerCase();
+  if (text.includes("invalid login credentials")) {
+    return "That email and password don't match. Try again, or reset your password.";
+  }
+  if (text.includes("email not confirmed")) {
+    return "Please confirm your email first. Check your inbox for the link we sent.";
+  }
+  if (text.includes("rate limit") || text.includes("security purposes")) {
+    return "Too many attempts. Please wait a minute and try again.";
+  }
+  if (text.includes("password")) return message;
+  return "Something went wrong. Please try again.";
+}
+
 export function SignInModal({ reason, onClose }: Props) {
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<null | "confirm" | "reset" | "magic">(null);
   const [error, setError] = useState("");
 
   const redirectTo = window.location.origin;
 
-  async function sendMagicLink(event: FormEvent) {
+  function switchMode(next: Mode) {
+    setMode(next);
+    setError("");
+    setPassword("");
+  }
+
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!supabase) return;
+    if (!supabase || busy) return;
     const address = email.trim();
     if (!address) {
       setError("Enter your email address.");
       return;
     }
-    setError("");
-    setStatus("sending");
-    const { error: otpError } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { emailRedirectTo: redirectTo, shouldCreateUser: true },
-    });
-    if (otpError) {
-      setStatus("idle");
-      setError(otpError.message);
+    if ((mode === "signin" || mode === "signup") && !password) {
+      setError("Enter your password.");
       return;
     }
-    setStatus("sent");
+    if (mode === "signup" && password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+      return;
+    }
+
+    setError("");
+    setBusy(true);
+    try {
+      if (mode === "signin") {
+        const { error: authError } = await supabase.auth.signInWithPassword({ email: address, password });
+        if (authError) throw authError;
+        // On success the SIGNED_IN listener in App closes this window.
+      } else if (mode === "signup") {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: address,
+          password,
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (authError) throw authError;
+        if (!data.session) setSent("confirm");
+      } else if (mode === "forgot") {
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(address, { redirectTo });
+        if (authError) throw authError;
+        setSent("reset");
+      } else {
+        const { error: authError } = await supabase.auth.signInWithOtp({
+          email: address,
+          options: { emailRedirectTo: redirectTo, shouldCreateUser: true },
+        });
+        if (authError) throw authError;
+        setSent("magic");
+      }
+    } catch (caught) {
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : String(caught)));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const sentText = {
+    confirm: "We sent a confirmation link to",
+    reset: "We sent a password reset link to",
+    magic: "We sent a magic sign-in link to",
+  };
+
+  const submitLabel = {
+    signin: "Sign in",
+    signup: "Create account",
+    forgot: "Email me a reset link",
+    magic: "Email me a magic link",
+  }[mode];
 
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -41,20 +119,29 @@ export function SignInModal({ reason, onClose }: Props) {
         <button className="modal-close" onClick={onClose} aria-label="Close sign in">×</button>
         <span className="modal-sparkle">✦</span>
         <div className="eyebrow">WELCOME TO THE WORKSHOP</div>
-        <h2 id="signin-title">{status === "sent" ? "Check your email" : "Sign in to continue"}</h2>
+        <h2 id="signin-title">{sent ? "Check your email" : TITLES[mode]}</h2>
 
-        {status === "sent" ? (
-          <p className="modal-intro">
-            We sent a magic sign-in link to <strong>{email.trim()}</strong>. Open it on this device and you'll be
-            signed in. No password needed.
-          </p>
+        {sent ? (
+          <>
+            <p className="modal-intro">
+              {sentText[sent]} <strong>{email.trim()}</strong>. Open it on this device to continue.
+              It can take a minute; check your spam folder too.
+            </p>
+            <button type="button" className="signin-link" onClick={() => { setSent(null); switchMode("signin"); }}>
+              Back to sign in
+            </button>
+          </>
         ) : (
           <>
             <p className="modal-intro">
-              {reason || "Your Santa videos and credits are saved to your account, so they're safe on any device."}
+              {mode === "forgot"
+                ? "Enter your email and we'll send you a link to choose a new password."
+                : mode === "magic"
+                  ? "No password needed. We'll email you a link that signs you in."
+                  : reason || "Your Santa videos and credits are saved to your account, so they're safe on any device."}
             </p>
 
-            <form className="signin-form" onSubmit={sendMagicLink}>
+            <form className="signin-form" onSubmit={handleSubmit} noValidate>
               <label className="field-label" htmlFor="signin-email">Email address</label>
               <input
                 id="signin-email"
@@ -64,13 +151,51 @@ export function SignInModal({ reason, onClose }: Props) {
                 placeholder="you@example.com"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                disabled={status === "sending"}
+                disabled={busy}
               />
-              <button className="generate-button" type="submit" disabled={status === "sending"}>
-                {status === "sending" ? "Sending…" : "Email me a magic link"}
+
+              {(mode === "signin" || mode === "signup") && (
+                <>
+                  <div className="signin-label-row">
+                    <label className="field-label" htmlFor="signin-password">Password</label>
+                    {mode === "signin" && (
+                      <button type="button" className="signin-link" onClick={() => switchMode("forgot")}>
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="signin-password"
+                    className="text-input"
+                    type="password"
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    placeholder={mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "Your password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    disabled={busy}
+                  />
+                </>
+              )}
+
+              <button className="generate-button" type="submit" disabled={busy}>
+                {busy ? "Please wait…" : submitLabel}
               </button>
             </form>
-            <p className="signin-note">New here? The same link creates your account. No password needed.</p>
+
+            <div className="signin-switch">
+              {mode === "signin" && (
+                <>
+                  <p>New here? <button type="button" className="signin-link" onClick={() => switchMode("signup")}>Create an account</button></p>
+                  <p><button type="button" className="signin-link" onClick={() => switchMode("magic")}>Email me a sign-in link instead</button></p>
+                </>
+              )}
+              {mode === "signup" && (
+                <p>Already have an account? <button type="button" className="signin-link" onClick={() => switchMode("signin")}>Sign in</button></p>
+              )}
+              {(mode === "forgot" || mode === "magic") && (
+                <p><button type="button" className="signin-link" onClick={() => switchMode("signin")}>Back to sign in with a password</button></p>
+              )}
+            </div>
           </>
         )}
 
