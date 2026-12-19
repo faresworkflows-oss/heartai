@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
+import { PasswordInput } from "./PasswordInput";
 import { MIN_PASSWORD_LENGTH, friendlyAuthError } from "./SignInModal";
 
 type Props = {
@@ -47,24 +48,21 @@ export function SetPasswordModal({ onDone, onClose }: Props) {
 
         <form className="signin-form" onSubmit={handleSubmit} noValidate>
           <label className="field-label" htmlFor="new-password">New password</label>
-          <input
+          <PasswordInput
             id="new-password"
-            className="text-input"
-            type="password"
             autoComplete="new-password"
             placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={setPassword}
             disabled={busy}
           />
-          <label className="field-label" htmlFor="confirm-password">Confirm password</label>
-          <input
+          <label className="field-label" htmlFor="confirm-password">Repeat password</label>
+          <PasswordInput
             id="confirm-password"
-            className="text-input"
-            type="password"
             autoComplete="new-password"
+            placeholder="Type it again"
             value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
+            onChange={setConfirm}
             disabled={busy}
           />
           <button className="generate-button" type="submit" disabled={busy}>

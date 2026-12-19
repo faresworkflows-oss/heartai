@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
+import { PasswordInput } from "./PasswordInput";
 
 type Props = {
   reason?: string;
@@ -37,6 +38,7 @@ export function SignInModal({ reason, onClose }: Props) {
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<null | "confirm" | "reset" | "magic">(null);
   const [error, setError] = useState("");
@@ -47,6 +49,7 @@ export function SignInModal({ reason, onClose }: Props) {
     setMode(next);
     setError("");
     setPassword("");
+    setConfirm("");
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -63,6 +66,10 @@ export function SignInModal({ reason, onClose }: Props) {
     }
     if (mode === "signup" && password.length < MIN_PASSWORD_LENGTH) {
       setError(`Use at least ${MIN_PASSWORD_LENGTH} characters for your password.`);
+      return;
+    }
+    if (mode === "signup" && password !== confirm) {
+      setError("The two passwords don't match.");
       return;
     }
 
@@ -164,16 +171,27 @@ export function SignInModal({ reason, onClose }: Props) {
                       </button>
                     )}
                   </div>
-                  <input
+                  <PasswordInput
                     id="signin-password"
-                    className="text-input"
-                    type="password"
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
                     placeholder={mode === "signup" ? `At least ${MIN_PASSWORD_LENGTH} characters` : "Your password"}
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={setPassword}
                     disabled={busy}
                   />
+                  {mode === "signup" && (
+                    <>
+                      <label className="field-label" htmlFor="signin-confirm">Repeat password</label>
+                      <PasswordInput
+                        id="signin-confirm"
+                        autoComplete="new-password"
+                        placeholder="Type it again"
+                        value={confirm}
+                        onChange={setConfirm}
+                        disabled={busy}
+                      />
+                    </>
+                  )}
                 </>
               )}
 
