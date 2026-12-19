@@ -24,7 +24,7 @@ script, and receive a video. Each video costs one credit; credits are sold in pa
 | Sign in with Google | ⏸ removed for launch; re-add with `signInWithOAuth` once a Google OAuth client exists |
 | Credit balance read from the database | ✅ |
 | Real video generation (HeyGen via backend) | ⏳ backend step |
-| Real checkout (Square hosted Payment Links + webhook) | ⏳ payments step |
+| Real checkout: Square hosted Payment Links + signed webhook (`payments/`) | ✅ code done · ⏳ deploy (sandbox) |
 
 The camera is shown **locally only**; it is never transmitted or recorded. Ending the call
 stops the media tracks. Camera access requires HTTPS (or `localhost`).
@@ -68,6 +68,7 @@ and redeploy after changing them.
 | `VITE_SUPABASE_URL` | Supabase API URL, `https://api.theheartai.com` |
 | `VITE_SUPABASE_ANON_KEY` | Supabase **anon** (public) key. RLS limits what it can read |
 | `VITE_API_URL` | FastAPI backend base URL (empty = mock generation) |
+| `VITE_PAYMENTS_URL` | Payments service URL, e.g. `https://pay.theheartai.com` (empty = "checkout coming soon") |
 | `VITE_SANTA_GOOD_VIDEO_URL` / `VITE_SANTA_NAUGHTY_VIDEO_URL` | Optional demo clip overrides (default `/videos/santa.mp4`) |
 
 > ⚠️ **Never** put the Supabase `service_role` key, HeyGen keys, or payment secrets in the
@@ -124,6 +125,6 @@ is off, so press **Redeploy** after pushing. Full details: [docs/DEPLOYMENT.md](
 3. Nightly off-site database backups (Coolify → Backups → S3-compatible storage)
 4. Merge with Risper's layout and backend ([docs/RISPER-SYNC.md](docs/RISPER-SYNC.md))
 5. FastAPI backend: HeyGen generation via `start_video` / `fail_video`, private video storage
-6. Payments: Square Payment Links + `payment.updated` webhook → `grant_purchase`
+6. Payments: deploy `payments/` with Square sandbox, test, then production keys
 7. Terms, Privacy Policy (children's names, camera), Refund Policy
 8. End-to-end test with two accounts (RLS) and Square sandbox payments

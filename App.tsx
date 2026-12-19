@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { SignInModal } from "./src/components/SignInModal";
 import { SetPasswordModal } from "./src/components/SetPasswordModal";
 import { authEnabled, fetchBalance, supabase } from "./src/lib/supabase";
+import { paymentsEnabled, startCheckout } from "./src/lib/payments";
 import { generateSantaVideo } from "./src/services/hygen";
 import type { Behaviour, CreditPackage, VideoItem } from "./src/types";
 
@@ -152,6 +153,10 @@ function App() {
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
   const [incomingVideo, setIncomingVideo] = useState<VideoItem | null>(null);
   const [showCredits, setShowCredits] = useState(false);
+  const [checkoutPackId, setCheckoutPackId] = useState<string | null>(null);
+  const [awaitingCredits, setAwaitingCredits] = useState(
+    () => new URLSearchParams(window.location.search).get("checkout") === "success",
+  );
   const [toast, setToast] = useState("");
   const [previewMuted, setPreviewMuted] = useState(true);
   const [callSpeakerMuted, setCallSpeakerMuted] = useState(false);
@@ -228,6 +233,37 @@ function App() {
     if (session) void refreshBalance();
     else if (authEnabled) setCredits(0);
   }, [session, refreshBalance]);
+
+  // Pressing Back on Square's page restores this page from cache: re-enable the pack buttons.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setCheckoutPackId(null);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  // Back from Square checkout: clean the URL and re-check the balance while the webhook lands.
+  useEffect(() => {
+    if (!awaitingCredits) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("checkout")) {
+      url.searchParams.delete("checkout");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      setToast("Thank you! Your payment went through, and your credits are on their way.");
+    }
+    if (!session) return;
+    let checks = 0;
+    const timer = window.setInterval(() => {
+      checks += 1;
+      void refreshBalance();
+      if (checks >= 8) {
+        window.clearInterval(timer);
+        setAwaitingCredits(false);
+      }
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [awaitingCredits, session, refreshBalance]);
 
   /** Returns true when the visitor may continue; otherwise opens the sign-in window. */
   function requireSignIn(reason: string) {
@@ -382,11 +418,22 @@ function App() {
     }
   }
 
-  function buyPackage(pack: CreditPackage) {
+  async function buyPackage(pack: CreditPackage) {
     if (authEnabled) {
-      // Real checkout is wired in the payments step. Credits are granted by the payment webhook only.
-      setShowCredits(false);
-      setToast("Secure checkout is coming very soon. Thanks for your patience!");
+      if (!paymentsEnabled) {
+        setShowCredits(false);
+        setToast("Secure checkout is coming very soon. Thanks for your patience!");
+        return;
+      }
+      if (checkoutPackId) return;
+      setCheckoutPackId(pack.id);
+      try {
+        // Credits are added only by Square's signed webhook, never by the browser.
+        window.location.assign(await startCheckout(pack.id));
+      } catch (error) {
+        setCheckoutPackId(null);
+        setToast(error instanceof Error ? error.message : "Checkout is unavailable right now. Please try again.");
+      }
       return;
     }
     setCredits((current) => current + pack.credits);
@@ -721,15 +768,21 @@ function App() {
             <p className="modal-intro">Each personal Santa video uses one credit. Pick a package for more moments.</p>
             <div className="package-list">
               {packages.map((pack) => (
-                <button className={`package-option${pack.featured ? " package-featured" : ""}`} key={pack.id} onClick={() => buyPackage(pack)}>
+                <button className={`package-option${pack.featured ? " package-featured" : ""}`} key={pack.id} onClick={() => void buyPackage(pack)} disabled={checkoutPackId !== null}>
                   {pack.featured && <span className="popular-tag">MOST LOVED</span>}
                   <span className="package-gift" aria-hidden="true">🎁</span>
                   <span className="package-details"><strong>{pack.title}</strong><small>{pack.credits} video credit{pack.credits === 1 ? "" : "s"}</small></span>
-                  <span className="package-price"><strong>{pack.price}</strong><small>Choose →</small></span>
+                  <span className="package-price"><strong>{pack.price}</strong><small>{checkoutPackId === pack.id ? "Opening…" : "Choose →"}</small></span>
                 </button>
               ))}
             </div>
-            <p className="demo-checkout">Prototype checkout · No payment will be taken</p>
+            <p className="demo-checkout">
+              {paymentsEnabled
+                ? "Secure checkout by Square · Card, Apple Pay & Google Pay"
+                : authEnabled
+                  ? "Secure checkout is coming very soon"
+                  : "Prototype checkout · No payment will be taken"}
+            </p>
           </section>
         </div>
       )}

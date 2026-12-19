@@ -17,6 +17,8 @@ for facts these files already state.
 - `src/lib/supabase.ts`: client (null when env unset → **demo mode**: 3 local credits, mock everything), `fetchBalance()`
 - `src/services/hygen.ts`: video generation (mock unless `VITE_API_URL` set)
 - `supabase/migrations/20261217000000_init.sql`: schema, RLS, RPCs (already applied to prod)
+- `supabase/migrations/20261219000000_checkout_sessions.sql`: pending Square checkouts (run once in Studio)
+- `src/lib/payments.ts` + `payments/` (FastAPI): Square checkout link + signed webhook → `grant_purchase`; tests: `cd payments && python -m pytest -q tests`
 - Branch `sync/risper-layout`: same code moved into `heart-ai-frontend/` (Risper's layout); needs Coolify Base Directory `/heart-ai-frontend`
 
 ## Commands
@@ -25,7 +27,7 @@ npm install
 npm run dev     # http://localhost:5173
 npm run build   # tsc -b && vite build; run before every push
 ```
-Env (`.env.local`, Buildtime in Coolify): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`.
+Env (`.env.local`, Buildtime in Coolify): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_PAYMENTS_URL`, `VITE_API_URL`.
 
 ## Rules
 - Secrets (Supabase service_role, Resend, HeyGen, Square) live **only** in Coolify backend env. Never in
@@ -33,4 +35,4 @@ Env (`.env.local`, Buildtime in Coolify): `VITE_SUPABASE_URL`, `VITE_SUPABASE_AN
 - Browsers never write to the DB. Credits change only via `start_video` / `fail_video` / `grant_purchase`
   (service_role). New tables: SQL migration with RLS on, and revoke writes from anon/authenticated.
 - Work on a branch; the owner approves pushes to `main`, deploys, and anything sent to risper25.
-- Payments = Square (hosted Payment Links + webhook). Discuss before building.
+- Payments = Square (hosted Payment Links + webhook), built in `payments/`; sandbox first, production keys only at launch.
