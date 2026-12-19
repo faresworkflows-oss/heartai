@@ -101,6 +101,45 @@ Click **Restart current version** after changing any of these.
 - `SERVICE_SUPABASESERVICE_KEY`: **secret**; only for the backend's Coolify environment. Never
   in the frontend, a `VITE_*` variable, git or chat.
 
+## Coolify resource 3: payments service (`payments/`, Square)
+
+Small FastAPI app: `POST /checkout` (creates a Square payment link) and `POST /webhooks/square`
+(verifies Square's signature, then calls `grant_purchase`). Code: [`payments/app.py`](../payments/app.py).
+
+| Setting | Value |
+|---|---|
+| Source | same repo/branch as the frontend, **Base Directory** `/payments` |
+| Build pack | **Dockerfile** (`payments/Dockerfile`) |
+| Port | 8000 |
+| Domain | `https://pay.theheartai.com` (DNS: A `pay` → 187.127.254.239) |
+| Health check | `GET /health` → `{"ok": true, "square_environment": "sandbox"}` |
+
+**Environment variables (runtime, all set in Coolify only):**
+
+| Name | Value |
+|---|---|
+| `SUPABASE_URL` | `https://api.theheartai.com` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `<secret>`: `SERVICE_SUPABASESERVICE_KEY` from the Supabase service |
+| `SQUARE_ENVIRONMENT` | `sandbox` (switch to `production` at launch) |
+| `SQUARE_ACCESS_TOKEN` | `<secret>`: Square Developer → Credentials (Sandbox/Production) |
+| `SQUARE_LOCATION_ID` | Square Developer → Locations |
+| `SQUARE_WEBHOOK_SIGNATURE_KEY` | `<secret>`: Square Developer → Webhooks → subscription |
+| `SQUARE_WEBHOOK_URL` | `https://pay.theheartai.com/webhooks/square` (must match Square exactly) |
+| `FRONTEND_URL` | `https://santa.theheartai.com` |
+| `CORS_ORIGINS` | `https://santa.theheartai.com,http://localhost:5173` |
+
+**Square webhook subscription:** URL `https://pay.theheartai.com/webhooks/square`, events
+`payment.created` and `payment.updated`.
+
+**Frontend:** add `VITE_PAYMENTS_URL=https://pay.theheartai.com` (Buildtime) to the HeartAI app and
+redeploy. Without it, the Buy buttons show "Secure checkout is coming very soon".
+
+**Database:** run [`supabase/migrations/20261219000000_checkout_sessions.sql`](../supabase/migrations/20261219000000_checkout_sessions.sql)
+once in Studio → SQL Editor before the first checkout.
+
+**Going live:** swap the three Square values to Production (token, location, webhook key on a
+production subscription), set `SQUARE_ENVIRONMENT=production`, then redeploy.
+
 ## Email: Resend
 
 - Account and API key created on 2026-12-18; domain `theheartai.com` verified (region us-east-1).
@@ -125,6 +164,6 @@ curl -s -H "apikey: <anon key>" "https://api.theheartai.com/rest/v1/packages?sel
 3. Nightly off-site database backups (Coolify → Backups → S3-compatible: Cloudflare R2 / Backblaze B2)
 4. Set `ENABLE_PHONE_SIGNUP=false`
 5. Santa-branded auth email templates
-6. Backend (FastAPI) as a third Coolify resource: see [RISPER-SYNC.md](RISPER-SYNC.md)
-7. Square payments (hosted Payment Links + `payment.updated` webhook → `grant_purchase`)
+6. Video backend (FastAPI): see [RISPER-SYNC.md](RISPER-SYNC.md)
+7. Square: deploy `payments/` (sandbox), test, then switch to production
 8. Re-add the SSH key on the server (wiped by the Coolify OS reinstall)

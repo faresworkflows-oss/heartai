@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_SANTA_GOOD_VIDEO_URL?: string;
   readonly VITE_SANTA_NAUGHTY_VIDEO_URL?: string;
   readonly VITE_SUPABASE_URL?: string;
+  readonly VITE_PAYMENTS_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
 }
 
